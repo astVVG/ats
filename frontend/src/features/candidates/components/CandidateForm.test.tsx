@@ -176,6 +176,52 @@ describe("candidate form", () => {
     ).toHaveAttribute("id", "candidate-phone-error");
   });
 
+  it("keeps the last message per field and warns about unknown fields", async () => {
+    createCandidateMock.mockRejectedValue(
+      httpError(400, {
+        status: 400,
+        errors: [
+          { field: "phone", message: "primer mensaje" },
+          { field: "phone", message: "segundo mensaje" },
+          { field: "otro", message: "campo ajeno" },
+        ],
+      }),
+    );
+    const user = userEvent.setup();
+    renderAt("/candidates/new");
+
+    await fillCreateForm(user, {
+      fullName: "Laura",
+      email: "laura@example.com",
+    });
+
+    expect(
+      await screen.findByText("Revisa los datos del formulario."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Teléfono")).toHaveAccessibleDescription(
+      "segundo mensaje",
+    );
+    expect(screen.queryByText("primer mensaje")).not.toBeInTheDocument();
+    expect(screen.queryByText("campo ajeno")).not.toBeInTheDocument();
+  });
+
+  it("shows the general alert for a 400 without field errors", async () => {
+    createCandidateMock.mockRejectedValue(httpError(400, { status: 400 }));
+    const user = userEvent.setup();
+    renderAt("/candidates/new");
+
+    await fillCreateForm(user, {
+      fullName: "Laura",
+      email: "laura@example.com",
+    });
+
+    expect(
+      await screen.findByText(
+        "No se pudo guardar el candidato. Inténtalo de nuevo.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("edits a candidate and goes back to its detail", async () => {
     getCandidateMock.mockResolvedValue(
       buildCandidate({ id: 20, source: null }),

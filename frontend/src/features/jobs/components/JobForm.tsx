@@ -6,6 +6,11 @@ import { Link } from "react-router";
 import { z } from "zod";
 import type { JobRequest } from "@/features/jobs/types";
 import { getProblemDetail } from "@/shared/api/errors";
+import { FieldError } from "@/shared/components/FieldError";
+import {
+  applyFieldErrors,
+  UNMATCHED_FIELDS_MESSAGE,
+} from "@/shared/lib/field-errors";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -42,27 +47,12 @@ const FIELDS: readonly JobField[] = [
   "description",
 ];
 
-function isJobField(field: string): field is JobField {
-  return (FIELDS as readonly string[]).includes(field);
-}
-
 const EMPTY_JOB_FORM: JobFormValues = {
   title: "",
   department: "",
   location: "",
   description: "",
 };
-
-function FieldError({ id, message }: { id: string; message?: string }) {
-  if (!message) {
-    return null;
-  }
-  return (
-    <p id={id} className="text-sm text-destructive">
-      {message}
-    </p>
-  );
-}
 
 type JobFormProps = {
   defaultValues?: JobFormValues;
@@ -96,16 +86,8 @@ export function JobForm({
       const status = isAxiosError(error) ? error.response?.status : undefined;
       const problem = getProblemDetail(error);
       if (status === 400 && problem?.errors?.length) {
-        let unmatched = false;
-        for (const { field, message } of problem.errors) {
-          if (isJobField(field)) {
-            setError(field, { message });
-          } else {
-            unmatched = true;
-          }
-        }
-        if (unmatched) {
-          setFormError("Revisa los datos del formulario.");
+        if (applyFieldErrors(problem.errors, FIELDS, setError)) {
+          setFormError(UNMATCHED_FIELDS_MESSAGE);
         }
       } else {
         setFormError("No se pudo guardar la vacante. Inténtalo de nuevo.");

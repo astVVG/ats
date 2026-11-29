@@ -6,6 +6,11 @@ import { Link } from "react-router";
 import { z } from "zod";
 import type { CandidateRequest } from "@/features/candidates/types";
 import { getProblemDetail } from "@/shared/api/errors";
+import { FieldError } from "@/shared/components/FieldError";
+import {
+  applyFieldErrors,
+  UNMATCHED_FIELDS_MESSAGE,
+} from "@/shared/lib/field-errors";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -43,27 +48,12 @@ const FIELDS: readonly CandidateField[] = [
   "source",
 ];
 
-function isCandidateField(field: string): field is CandidateField {
-  return (FIELDS as readonly string[]).includes(field);
-}
-
 const EMPTY_CANDIDATE_FORM: CandidateFormValues = {
   fullName: "",
   email: "",
   phone: "",
   source: "",
 };
-
-function FieldError({ id, message }: { id: string; message?: string }) {
-  if (!message) {
-    return null;
-  }
-  return (
-    <p id={id} className="text-sm text-destructive">
-      {message}
-    </p>
-  );
-}
 
 type CandidateFormProps = {
   defaultValues?: CandidateFormValues;
@@ -103,16 +93,8 @@ export function CandidateForm({
           message: "Ya existe un candidato con ese correo",
         });
       } else if (status === 400 && problem?.errors?.length) {
-        let unmatched = false;
-        for (const { field, message } of problem.errors) {
-          if (isCandidateField(field)) {
-            setError(field, { message });
-          } else {
-            unmatched = true;
-          }
-        }
-        if (unmatched) {
-          setFormError("Revisa los datos del formulario.");
+        if (applyFieldErrors(problem.errors, FIELDS, setError)) {
+          setFormError(UNMATCHED_FIELDS_MESSAGE);
         }
       } else {
         setFormError("No se pudo guardar el candidato. Inténtalo de nuevo.");
