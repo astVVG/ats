@@ -5,6 +5,11 @@ import { z } from "zod";
 import { httpStatus } from "@/features/board/messages";
 import type { Candidate } from "@/features/candidates/types";
 import { getProblemDetail } from "@/shared/api/errors";
+import { FieldError } from "@/shared/components/FieldError";
+import {
+  applyFieldErrors,
+  UNMATCHED_FIELDS_MESSAGE,
+} from "@/shared/lib/field-errors";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -29,21 +34,6 @@ export type QuickCandidateValues = z.infer<typeof quickCandidateSchema>;
 type QuickCandidateField = keyof QuickCandidateValues;
 
 const FIELDS: readonly QuickCandidateField[] = ["fullName", "email"];
-
-function isField(field: string): field is QuickCandidateField {
-  return (FIELDS as readonly string[]).includes(field);
-}
-
-function FieldError({ id, message }: { id: string; message?: string }) {
-  if (!message) {
-    return null;
-  }
-  return (
-    <p id={id} className="text-sm text-destructive">
-      {message}
-    </p>
-  );
-}
 
 type QuickCandidateFormProps = {
   /** Candidate created by an earlier attempt whose application failed. */
@@ -82,16 +72,8 @@ export function QuickCandidateForm({
             "Ya existe un candidato con este correo. Búscalo en la pestaña de búsqueda.",
         });
       } else if (status === 400 && problem?.errors?.length) {
-        let unmatched = false;
-        for (const { field, message } of problem.errors) {
-          if (isField(field)) {
-            setError(field, { message });
-          } else {
-            unmatched = true;
-          }
-        }
-        if (unmatched) {
-          setFormError("Revisa los datos del formulario.");
+        if (applyFieldErrors(problem.errors, FIELDS, setError)) {
+          setFormError(UNMATCHED_FIELDS_MESSAGE);
         }
       } else {
         setFormError("No se pudo crear el candidato. Inténtalo de nuevo.");

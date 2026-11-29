@@ -7,6 +7,11 @@ import { z } from "zod";
 import { ROLE_LABELS, ROLES } from "@/features/auth/types";
 import { useCreateUser } from "@/features/users/hooks/useCreateUser";
 import { getProblemDetail } from "@/shared/api/errors";
+import { FieldError } from "@/shared/components/FieldError";
+import {
+  applyFieldErrors,
+  UNMATCHED_FIELDS_MESSAGE,
+} from "@/shared/lib/field-errors";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { Button } from "@/shared/ui/button";
 import {
@@ -64,27 +69,12 @@ const FIELDS: readonly CreateUserField[] = [
   "role",
 ];
 
-function isCreateUserField(field: string): field is CreateUserField {
-  return (FIELDS as readonly string[]).includes(field);
-}
-
 const EMPTY_FORM: CreateUserFormValues = {
   name: "",
   email: "",
   password: "",
   role: "RECRUITER",
 };
-
-function FieldError({ id, message }: { id: string; message?: string }) {
-  if (!message) {
-    return null;
-  }
-  return (
-    <p id={id} className="text-sm text-destructive">
-      {message}
-    </p>
-  );
-}
 
 export function CreateUserDialog() {
   const [open, setOpen] = useState(false);
@@ -122,16 +112,8 @@ export function CreateUserDialog() {
       if (status === 409) {
         setError("email", { message: "Este correo ya está registrado" });
       } else if (status === 400 && problem?.errors?.length) {
-        let unmatched = false;
-        for (const { field, message } of problem.errors) {
-          if (isCreateUserField(field)) {
-            setError(field, { message });
-          } else {
-            unmatched = true;
-          }
-        }
-        if (unmatched) {
-          setFormError("Revisa los datos del formulario.");
+        if (applyFieldErrors(problem.errors, FIELDS, setError)) {
+          setFormError(UNMATCHED_FIELDS_MESSAGE);
         }
       } else {
         setFormError("No se pudo crear el usuario. Inténtalo de nuevo.");

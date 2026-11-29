@@ -238,6 +238,58 @@ describe("UsersPage", () => {
     ).toHaveAttribute("id", "user-password-error");
   });
 
+  it("keeps the last message per field and warns about unknown fields", async () => {
+    listUsersMock.mockResolvedValue(page([adminUser]));
+    createUserMock.mockRejectedValue(
+      httpError(400, {
+        status: 400,
+        errors: [
+          { field: "name", message: "primer mensaje" },
+          { field: "name", message: "segundo mensaje" },
+          { field: "otro", message: "campo ajeno" },
+        ],
+      }),
+    );
+    renderPage();
+    const { user, dialog } = await openDialog();
+
+    await fillForm(user, dialog, {
+      name: "Ana",
+      email: "ana@example.com",
+      password: "Password1",
+    });
+
+    expect(
+      await within(dialog).findByText("Revisa los datos del formulario."),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Nombre")).toHaveAccessibleDescription(
+      "segundo mensaje",
+    );
+    expect(
+      within(dialog).queryByText("primer mensaje"),
+    ).not.toBeInTheDocument();
+    expect(within(dialog).queryByText("campo ajeno")).not.toBeInTheDocument();
+  });
+
+  it("shows the general alert for a 400 without field errors", async () => {
+    listUsersMock.mockResolvedValue(page([adminUser]));
+    createUserMock.mockRejectedValue(httpError(400, { status: 400 }));
+    renderPage();
+    const { user, dialog } = await openDialog();
+
+    await fillForm(user, dialog, {
+      name: "Ana",
+      email: "ana@example.com",
+      password: "Password1",
+    });
+
+    expect(
+      await within(dialog).findByText(
+        "No se pudo crear el usuario. Inténtalo de nuevo.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("shows other errors as an alert inside the dialog", async () => {
     listUsersMock.mockResolvedValue(page([adminUser]));
     createUserMock.mockRejectedValue(httpError(500));
