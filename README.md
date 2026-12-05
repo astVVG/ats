@@ -34,7 +34,7 @@ Para preparar el entorno local (hooks de git y atajos de `make`), consulta [Herr
 2. Levanta MySQL 8.4:
 
    ```bash
-   docker compose -f docker-compose.dev.yml up -d
+   docker compose up -d mysql
    ```
 
 3. Desde `backend/`, ejecuta el backend:

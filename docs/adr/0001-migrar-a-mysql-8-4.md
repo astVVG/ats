@@ -46,12 +46,12 @@ Los datos de la base anterior no se migran.
 2. Retira el contenedor anterior y levanta MySQL:
 
    ```bash
-   docker compose -f docker-compose.dev.yml down --remove-orphans
-   docker compose -f docker-compose.dev.yml up -d
+   docker compose down --remove-orphans
+   docker compose up -d mysql
    ```
 
 3. Arranca el backend; Flyway aplica `V1` a `V5`.
 
 El volumen de la base anterior no se borra; puedes eliminarlo con `docker volume rm` cuando ya no lo necesites.
 
-Para empezar de cero con MySQL, `docker compose -f docker-compose.dev.yml down -v` borra el volumen `ats_mysqldata` y todos sus datos. Las contraseñas del `.env` solo se aplican cuando el volumen se crea.
+Para empezar de cero con MySQL, `docker compose down -v` borra el volumen `ats_mysqldata` y todos sus datos. Las contraseñas del `.env` solo se aplican cuando el volumen se crea.
