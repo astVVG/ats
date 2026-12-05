@@ -1,4 +1,4 @@
-COMPOSE := docker compose -f docker-compose.dev.yml
+COMPOSE := docker compose
 
 .DEFAULT_GOAL := help
 
@@ -12,7 +12,7 @@ setup: ## Install root tooling (git hooks) and frontend dependencies
 	cd frontend && npm install
 
 db-up: ## Start the development MySQL
-	$(COMPOSE) up -d
+	$(COMPOSE) up -d mysql
 
 db-down: ## Stop the development MySQL (keeps data)
 	$(COMPOSE) down
