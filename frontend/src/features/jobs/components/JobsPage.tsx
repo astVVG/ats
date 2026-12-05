@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { CloseJobDialog } from "@/features/jobs/components/CloseJobDialog";
 import { useJobs } from "@/features/jobs/hooks/useJobs";
@@ -63,6 +63,8 @@ export function JobsPage() {
   const [paging, setPaging] = useState({ filters, page: 0 });
   const page = paging.filters === filters ? paging.page : 0;
   const [jobToClose, setJobToClose] = useState<Job | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const closeTriggerRef = useRef<HTMLElement | null>(null);
 
   const { data, isPending, isError, isFetching, refetch } = useJobs({
     page,
@@ -76,7 +78,13 @@ export function JobsPage() {
   return (
     <section className="space-y-6">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-3xl font-bold">Vacantes</h1>
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="rounded-sm text-3xl font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          Vacantes
+        </h1>
         <Button asChild>
           <Link to="/jobs/new">Nueva vacante</Link>
         </Button>
@@ -180,7 +188,10 @@ export function JobsPage() {
                           type="button"
                           variant="outline"
                           size="sm"
-                          onClick={() => setJobToClose(job)}
+                          onClick={(event) => {
+                            closeTriggerRef.current = event.currentTarget;
+                            setJobToClose(job);
+                          }}
                         >
                           Cerrar
                         </Button>
@@ -199,7 +210,17 @@ export function JobsPage() {
         </>
       )}
 
-      <CloseJobDialog job={jobToClose} onDone={() => setJobToClose(null)} />
+      <CloseJobDialog
+        job={jobToClose}
+        onDone={(closed) => {
+          if (closed) {
+            // Its "Cerrar" button leaves with the reload of the list.
+            closeTriggerRef.current = headingRef.current;
+          }
+          setJobToClose(null);
+        }}
+        returnFocusTo={() => closeTriggerRef.current}
+      />
     </section>
   );
 }

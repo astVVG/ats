@@ -16,6 +16,7 @@ import type {
 import type { Candidate } from "@/features/candidates/types";
 import type { Job } from "@/features/jobs/types";
 import { STAGES, type Stage } from "@/shared/lib/stages";
+import "@/test/preloadPages";
 
 /** Query client without retries, so error states show up immediately. */
 export function createTestQueryClient() {

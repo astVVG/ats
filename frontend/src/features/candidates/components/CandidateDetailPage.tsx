@@ -60,7 +60,9 @@ function CandidateDetail({ id }: { id: number }) {
   return (
     <section className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-bold">{data.fullName}</h1>
+        <h1 className="min-w-0 text-3xl font-bold wrap-anywhere">
+          {data.fullName}
+        </h1>
         <div className="flex gap-2">
           <Button asChild variant="outline">
             <Link to="/candidates">Volver</Link>
@@ -73,9 +75,9 @@ function CandidateDetail({ id }: { id: number }) {
 
       <dl className="grid gap-4 sm:grid-cols-2">
         {details.map(({ label, value }) => (
-          <div key={label}>
+          <div key={label} className="min-w-0">
             <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd>{value}</dd>
+            <dd className="wrap-anywhere">{value}</dd>
           </div>
         ))}
       </dl>

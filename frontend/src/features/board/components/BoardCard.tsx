@@ -86,7 +86,8 @@ function CardContent({
           type="button"
           variant="ghost"
           size="icon-xs"
-          className="cursor-grab touch-none text-muted-foreground"
+          className="cursor-grab touch-none text-muted-foreground pointer-coarse:size-10"
+          data-grip={handleRef ? card.id : undefined}
           disabled={dragDisabled}
           {...handleAttributes}
           {...handleListeners}
@@ -98,7 +99,7 @@ function CardContent({
           type="button"
           variant="ghost"
           size="icon-xs"
-          className="text-muted-foreground"
+          className="text-muted-foreground pointer-coarse:size-10"
           data-detail-trigger={onOpenDetail ? card.id : undefined}
           tabIndex={onOpenDetail ? undefined : -1}
           onClick={onOpenDetail ? () => onOpenDetail(card.id) : undefined}

@@ -1,5 +1,4 @@
 import {
-  closestCorners,
   DndContext,
   DragOverlay,
   KeyboardSensor,
@@ -13,12 +12,15 @@ import {
   type ScreenReaderInstructions,
   type UniqueIdentifier,
 } from "@dnd-kit/core";
-import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { isAxiosError } from "axios";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { toast } from "sonner";
 import { useAuth } from "@/features/auth/hooks/useAuth";
+import {
+  boardCollisionDetection,
+  boardKeyboardCoordinates,
+} from "@/features/board/board-collision";
 import {
   canMoveBetween,
   findContainer,
@@ -36,6 +38,7 @@ import { useMoveApplication } from "@/features/board/hooks/useMoveApplication";
 import { HIRED_ADMIN_ONLY } from "@/features/board/messages";
 import {
   parseJobId,
+  type Board,
   type BoardColumn as BoardColumnData,
 } from "@/features/board/types";
 import { JOB_STATUS_LABELS } from "@/features/jobs/types";
@@ -89,13 +92,43 @@ function JobNotFound() {
 function JobBoard({ jobId }: { jobId: number }) {
   const query = useJobBoard(jobId);
   const { role } = useAuth();
-  const move = useMoveApplication(jobId);
+  // A rejected move puts the card back in its column as a new element, which
+  // drops the focus it had; this remembers to give it back.
+  const rolledBack = useRef<{ applicationId: number; shown?: Board } | null>(
+    null,
+  );
+  const move = useMoveApplication(jobId, {
+    onBeforeRollback(applicationId, shown) {
+      const card = `[data-card-id="${applicationId}"]`;
+      if (document.activeElement?.closest(card)) {
+        rolledBack.current = { applicationId, shown };
+      }
+    },
+  });
+  useLayoutEffect(() => {
+    const pending = rolledBack.current;
+    if (pending === null || query.data === pending.shown) {
+      return;
+    }
+    rolledBack.current = null;
+    // Only if nothing else took the focus in the meantime.
+    if (document.activeElement === document.body) {
+      document
+        .querySelector<HTMLElement>(`[data-grip="${pending.applicationId}"]`)
+        ?.focus();
+    }
+  });
+  const headingRef = useRef<HTMLHeadingElement>(null);
   // Local copy while dragging; null shows the cached board, moves included.
   const [dragColumns, setDragColumns] = useState<BoardColumnData[] | null>(
     null,
   );
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
   const [overStage, setOverStage] = useState<Stage | null>(null);
+  // The columns stretch to the tallest one. Holding the row at its height keeps
+  // a column from shrinking away under the pointer when a card leaves another.
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [rowHeight, setRowHeight] = useState<number>();
   // Only the id: stage and rating are read from the cached board on each render.
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const lastOpenedId = useRef<number | null>(null);
@@ -103,7 +136,7 @@ function JobBoard({ jobId }: { jobId: number }) {
     // A short distance keeps clicks on the candidate link working.
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
+      coordinateGetter: boardKeyboardCoordinates,
     }),
   );
 
@@ -164,8 +197,11 @@ function JobBoard({ jobId }: { jobId: number }) {
   }
 
   function detailTrigger() {
-    return document.querySelector<HTMLElement>(
-      `[data-detail-trigger="${lastOpenedId.current}"]`,
+    // The card may have left the board while the panel was open.
+    return (
+      document.querySelector<HTMLElement>(
+        `[data-detail-trigger="${lastOpenedId.current}"]`,
+      ) ?? headingRef.current
     );
   }
 
@@ -173,6 +209,7 @@ function JobBoard({ jobId }: { jobId: number }) {
     setActiveId(null);
     setOverStage(null);
     setDragColumns(null);
+    setRowHeight(undefined);
   }
 
   /** Where the card may go: the column of `overId`, unless the role forbids it. */
@@ -194,6 +231,7 @@ function JobBoard({ jobId }: { jobId: number }) {
     setActiveId(active.id);
     setOverStage(findContainer(serverColumns, active.id));
     setDragColumns(serverColumns);
+    setRowHeight(rowRef.current?.offsetHeight);
   }
 
   function handleDragOver({ active, over }: DragOverEvent) {
@@ -221,6 +259,7 @@ function JobBoard({ jobId }: { jobId: number }) {
   function handleDragEnd({ active, over }: DragEndEvent) {
     setActiveId(null);
     setOverStage(null);
+    setRowHeight(undefined);
     if (!over) {
       setDragColumns(null);
       return;
@@ -298,8 +337,14 @@ function JobBoard({ jobId }: { jobId: number }) {
   return (
     <section className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-2">
-          <h1 className="text-3xl font-bold">{board.job.title}</h1>
+        <div className="min-w-0 space-y-2">
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
+            className="rounded-sm text-3xl font-bold wrap-anywhere outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {board.job.title}
+          </h1>
           <div className="flex items-center gap-3 text-sm text-muted-foreground">
             <Badge variant={closed ? "outline" : "default"}>
               {JOB_STATUS_LABELS[board.job.status]}
@@ -328,14 +373,18 @@ function JobBoard({ jobId }: { jobId: number }) {
 
       <DndContext
         sensors={sensors}
-        collisionDetection={closestCorners}
+        collisionDetection={boardCollisionDetection}
         accessibility={{ screenReaderInstructions, announcements }}
         onDragStart={handleDragStart}
         onDragOver={handleDragOver}
         onDragEnd={handleDragEnd}
         onDragCancel={reset}
       >
-        <div className="flex gap-4 overflow-x-auto pb-4">
+        <div
+          ref={rowRef}
+          className="flex gap-4 overflow-x-auto pb-4"
+          style={{ minHeight: rowHeight }}
+        >
           {columns.map((column) => (
             <BoardColumn
               key={column.stage}
