@@ -230,4 +230,24 @@ describe("ApplicationDetailSheet", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     act(() => focusManager.setFocused(undefined));
   });
+
+  it("focuses the board title when the open application leaves the board", async () => {
+    getJobBoardMock.mockResolvedValue(sampleBoard());
+    renderRoute("/jobs/10/board");
+    await openDetail("Ana López");
+
+    getJobBoardMock.mockResolvedValue(
+      buildBoard({ cards: { APPLIED: [beto] } }),
+    );
+    act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { name: "Desarrollador backend" }),
+      ).toHaveFocus(),
+    );
+    focusManager.setFocused(undefined);
+  });
 });

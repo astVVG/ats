@@ -431,4 +431,46 @@ describe("NotesSection", () => {
     expect(screen.queryByText("Todavía no hay notas.")).toBeNull();
     expect(screen.queryByRole("navigation", { name: "Paginación" })).toBeNull();
   });
+
+  it("returns the focus to the delete button when the deletion is cancelled", async () => {
+    listNotesMock.mockResolvedValue(page([byRita]));
+    const user = renderNotes();
+    await screen.findByText(/Primera línea/);
+    const trigger = screen.getByRole("button", {
+      name: `Eliminar nota de ${recruiterUser.name}`,
+    });
+
+    await user.click(trigger);
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Cancelar",
+      }),
+    );
+
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it("moves the focus to the section title after deleting a note", async () => {
+    listNotesMock.mockResolvedValueOnce(page([byRita]));
+    listNotesMock.mockResolvedValue(page([]));
+    deleteNoteMock.mockResolvedValue(undefined);
+    const user = renderNotes();
+    await screen.findByText(/Primera línea/);
+
+    await user.click(
+      screen.getByRole("button", {
+        name: `Eliminar nota de ${recruiterUser.name}`,
+      }),
+    );
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Eliminar",
+      }),
+    );
+
+    await screen.findByText("Todavía no hay notas.");
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Notas" })).toHaveFocus(),
+    );
+  });
 });
