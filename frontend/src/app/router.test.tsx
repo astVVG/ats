@@ -68,8 +68,8 @@ describe("app router", () => {
       await screen.findByRole("heading", { name: "Mini ATS" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Comenzar" }),
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: "Comenzar" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByText("Ada Admin")).toBeInTheDocument();
     expect(screen.getByText("Administrador")).toBeInTheDocument();
   });
