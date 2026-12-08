@@ -139,6 +139,7 @@ src/
   app/
   features/
     auth/
+    users/
     jobs/
     candidates/
     board/
@@ -201,4 +202,4 @@ Reglas de commitlint:
 4. **Frontend:** `npm ci`, `npm run lint`, `npm run test` y `npm run build`.
 5. **Despliegue:** construye las imágenes, levanta los servicios, verifica y limpia las imágenes sin uso.
 
-El nodo de Jenkins necesita JDK 21, Node 24 y Docker (las pruebas del backend usan Testcontainers). El pipeline no genera los tipos de la API.
+El nodo de Jenkins necesita el JDK 21 completo (con `javac`), Node 24 y Docker (las pruebas del backend usan Testcontainers). El pipeline no genera los tipos de la API.
