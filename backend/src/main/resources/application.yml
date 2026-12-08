@@ -23,6 +23,16 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
+  jackson:
+    # Strict JSON types: a value of the wrong type is rejected instead of coerced.
+    deserialization:
+      # 1.5 into an integer field is an error, not 1.
+      accept-float-as-int: false
+      # {"role": 0} is an error, not the first enum constant.
+      fail-on-numbers-for-enums: true
+    mapper:
+      # No swaps between numbers, text and booleans ("3" into an integer, 5 into text).
+      allow-coercion-of-scalars: false
   data:
     web:
       pageable:
