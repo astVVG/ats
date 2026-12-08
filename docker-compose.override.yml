@@ -1,7 +1,0 @@
-# Docker loads this file automatically only when `docker compose` runs without -f, which is the
-# development case: it publishes MySQL on the host. Jenkins always passes -f docker-compose.yml,
-# so this file is not loaded there and the database stays unpublished.
-services:
-  mysql:
-    ports:
-      - "${DB_PORT:-3306}:3306"

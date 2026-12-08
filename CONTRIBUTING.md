@@ -76,7 +76,7 @@ Para cerrar una etapa se requiere:
 
 El release `v1.0.0` se etiqueta en `prod`.
 
-Jenkins construye y prueba solo la rama `test`; el deploy sale de `prod` (Etapa 6).
+Jenkins prueba y despliega las ramas `test` y `prod` (ver [docs/deploy-test.md](docs/deploy-test.md)).
 
 El detalle de etapas y tags está en [docs/stages.md](docs/stages.md).
 
@@ -193,10 +193,12 @@ Reglas de commitlint:
 
 ## 13. Integración continua
 
-El `Jenkinsfile` de la raíz define un pipeline declarativo que solo construye la rama `test`. Ejecuta en secuencia:
+`infra/Jenkinsfile` define un pipeline declarativo para las ramas `test` y `prod`. Ejecuta en secuencia:
 
-1. **Tooling check:** verifica JDK 21 y Node 24, y muestra las versiones de npm y Docker.
-2. **Backend:** `./mvnw -B verify` y publicación de los resultados de JUnit.
-3. **Frontend:** `npm ci`, `npm run lint`, `npm run test` y `npm run build`.
+1. **Prepare:** toma el ambiente del nombre de la rama.
+2. **Tooling check:** verifica JDK 21 y Node 24, y muestra las versiones de npm y Docker.
+3. **Backend:** `./mvnw -B verify` y publicación de los resultados de JUnit.
+4. **Frontend:** `npm ci`, `npm run lint`, `npm run test` y `npm run build`.
+5. **Despliegue:** construye las imágenes, levanta los servicios, verifica y limpia las imágenes sin uso.
 
-El nodo de Jenkins necesita JDK 21, Node 24 y Docker (las pruebas del backend usan Testcontainers). El pipeline no genera los tipos de la API ni hace deploy; el deploy llega en la Etapa 6 desde la rama `prod`.
+El nodo de Jenkins necesita JDK 21, Node 24 y Docker (las pruebas del backend usan Testcontainers). El pipeline no genera los tipos de la API.

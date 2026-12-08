@@ -7,7 +7,7 @@ export type HealthResponse = {
 
 export async function fetchHealth(): Promise<HealthResponse> {
   const { data } = await apiClient.get<HealthResponse>("/actuator/health", {
-    baseURL: "/",
+    baseURL: import.meta.env.BASE_URL,
   });
   return data;
 }

@@ -1,58 +1,69 @@
-# Despliegue de la rama test
+# Despliegue de test y prod
 
-El job de Jenkins de la rama `test` prueba el proyecto y lo despliega con Docker Compose
-(MySQL, backend y frontend). Los datos y los CV se conservan entre despliegues.
+ATS se despliega en una EC2 compartida con otros proyectos, bajo `https://vaoint.duckdns.org`:
+
+| Rama | Ruta | Job de Jenkins | Base de datos | Credencial |
+| --- | --- | --- | --- | --- |
+| `test` | `/ats-test/` | `ats-test` | `ats_test` | `ats-test-env` |
+| `prod` | `/ats/` | `ats-prod` | `ats_prod` | `ats-prod-env` |
+
+## Infraestructura compartida
+
+- El nginx compartido (contenedor `proxy`) atiende HTTPS, quita el prefijo de la ruta y reenvía a
+  `ats-frontend-<test|prod>` por la red `proxy-net`.
+- MySQL 8.4 compartido (contenedor `mysql`, red `db-net`), con una base y un usuario por ambiente y
+  colación `utf8mb4_0900_as_ci`.
+- Ningún contenedor del proyecto publica puertos. El backend solo se alcanza desde la red del
+  proyecto, a través del nginx del frontend.
 
 ## Archivos
 
 | Archivo | Para qué sirve |
 | --- | --- |
-| `backend/Dockerfile` | Compila el jar con Maven (sin pruebas) y lo ejecuta con un usuario sin privilegios. |
-| `frontend/Dockerfile` | Construye la app con Node 24 y sirve `dist/` con nginx. |
-| `frontend/nginx.conf` | Fallback de la SPA, proxy de `/api` al backend y caché larga en `assets/`. |
-| `docker-compose.yml` | Servicios `mysql`, `backend` y `frontend`; volúmenes `mysqldata` y `uploads`. |
-| `Jenkinsfile` | CI existente más las etapas de despliegue. |
-| `application-prod.yml` | Datasource del perfil prod, leído de variables de entorno. |
+| `infra/Jenkinsfile` | Pruebas y despliegue de `test` y `prod`. |
+| `infra/docker-compose.yml` | Servicios `backend` y `frontend`; volumen `uploads`. |
+| `infra/docker-compose.override.yml` | MySQL local, solo para desarrollo. |
+| `infra/.env.example` | Plantilla de variables. |
+| `frontend/nginx.conf` | Fallback de la SPA y proxy de `/api` y `/actuator/health`. |
 
-Solo el frontend publica un puerto (`FRONTEND_PORT`, por defecto 8081). MySQL y backend
-quedan dentro de la red del proyecto.
+## Jenkins
 
-## Credencial en Jenkins
+El nodo necesita JDK 21, Node 24 y Docker. En los dos jobs el *Script Path* es `infra/Jenkinsfile`.
 
-1. Copia `.env.example` a un archivo local y rellénalo con valores reales.
-2. En Jenkins: Manage Jenkins, Credentials, agrega una credencial de tipo **Secret file**
-   con ID `ats-test-env` y sube ese archivo.
+Agrega dos credenciales de tipo **Secret file**, `ats-test-env` y `ats-prod-env`, cada una con el
+archivo de variables de su ambiente. Esos archivos no se versionan.
 
-Variables obligatorias: `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `JWT_SECRET`
-(32 caracteres o más), `ADMIN_EMAIL`, `ADMIN_PASSWORD`. Opcionales: `ADMIN_NAME`,
-`FRONTEND_PORT`. `APP_TAG` lo fija el Jenkinsfile (`test`). `DB_HOST`, `DB_PORT` y
-`UPLOADS_DIR` los fija el compose; solo se usan fuera de Docker.
+Variables obligatorias: `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET` (32 caracteres o más),
+`ADMIN_EMAIL` y `ADMIN_PASSWORD`. Opcionales: `ADMIN_NAME` y `JAVA_OPTS`. `APP_ENV` y `VITE_BASE`
+los fija el Jenkinsfile.
 
-## Probar en local
+## Verificación
 
-```
-cp .env.example .env.deploy.local   # edita los valores; el archivo está ignorado por git
-docker compose --env-file .env.deploy.local -p ats-local config
-docker compose --env-file .env.deploy.local -p ats-local up -d --build
-docker compose --env-file .env.deploy.local -p ats-local ps
-```
+El pipeline espera hasta 3 minutos a que el backend esté sano y el frontend responda 200 por
+`proxy-net`. Después del despliegue, comprueba desde fuera (usa `/ats/` para prod):
 
-Abre `http://localhost:8081`. Para apagar sin perder datos usa `down`; nunca `down -v`,
-que borra la base y los CV.
+- `https://vaoint.duckdns.org/ats-test/actuator/health` responde `{"status":"UP"}`.
+- `https://vaoint.duckdns.org/ats-test/` permite iniciar sesión y recargar una ruta interna.
 
 ## Logs
 
-```
-docker compose --env-file .env.deploy.local -p ats-local logs -f backend
-docker compose --env-file .env.deploy.local -p ats-local logs --tail 100
-```
+En la EC2:
 
-En Jenkins, usa `-p ats-test` y el archivo de la credencial. Si la verificación falla,
-el build imprime los últimos logs del backend.
+```
+docker ps -a --filter "name=ats-"
+docker logs --tail 100 ats-backend-test
+```
 
 ## Desarrollo local
 
-Hay un solo compose. En la raíz, `docker compose up -d mysql` levanta solo MySQL y lo publica
-en `DB_PORT` (3306 por defecto) gracias a `docker-compose.override.yml`, que Docker carga solo
-cuando no se usa `-f`. Jenkins usa `-f docker-compose.yml`, por eso no publica ese puerto.
-El volumen de datos de desarrollo sigue siendo `ats_ats_mysqldata`.
+Copia `infra/.env.example` a `infra/.env`. Desde la raíz:
+
+```
+docker compose --project-directory infra up -d mysql
+```
+
+Compose carga el override solo y publica MySQL en `DB_PORT` (3306 por defecto). Jenkins usa
+`-f infra/docker-compose.yml`, que no carga el override.
+
+El nombre del proyecto de Compose pasa a ser `infra`. Para conservar los datos del volumen anterior
+(`ats_ats_mysqldata`), define `COMPOSE_PROJECT_NAME=ats` en `infra/.env`.
