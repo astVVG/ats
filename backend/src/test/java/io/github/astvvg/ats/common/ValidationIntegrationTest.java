@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.astvvg.ats.support.TestUsers;
 import io.github.astvvg.ats.support.TestcontainersConfiguration;
 import io.github.astvvg.ats.user.domain.Role;
+import io.github.astvvg.ats.user.repository.UserRepository;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -51,6 +52,7 @@ class ValidationIntegrationTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private TestUsers testUsers;
+    @Autowired private UserRepository userRepository;
 
     private String adminAuth;
 
@@ -204,6 +206,125 @@ class ValidationIntegrationTest {
                         "/api/applications/999999/rating",
                         "{\"rating\":99999999999}",
                         "rating: " + INVALID));
+    }
+
+    // Types that Jackson would coerce by default: positions of an enum, decimals into integers,
+    // numbers into text and text into numbers or booleans.
+    private static Stream<Arguments> coercibleBodyValues() {
+        String move = "/api/applications/999999/move";
+        String rating = "/api/applications/999999/rating";
+        String users = "/api/users";
+        String validUser =
+                "\"name\":\"Rita\",\"email\":\"rita@example.com\",\"password\":\"12345678\"";
+        return Stream.of(
+                Arguments.of(
+                        "POST",
+                        users,
+                        "{" + validUser + ",\"role\":0}",
+                        "role: debe ser uno de: ADMIN, RECRUITER"),
+                Arguments.of(
+                        "POST",
+                        users,
+                        "{" + validUser + ",\"role\":\"0\"}",
+                        "role: debe ser uno de: ADMIN, RECRUITER"),
+                Arguments.of(
+                        "POST",
+                        users,
+                        "{\"name\":5,\"email\":\"rita@example.com\",\"password\":\"12345678\","
+                                + "\"role\":\"ADMIN\"}",
+                        "name: " + INVALID),
+                Arguments.of("PATCH", move, "{\"stage\":0,\"position\":0}", "stage: " + STAGES),
+                Arguments.of(
+                        "PATCH",
+                        move,
+                        "{\"stage\":\"INTERVIEW\",\"position\":1.5}",
+                        "position: " + INVALID),
+                Arguments.of(
+                        "PATCH",
+                        move,
+                        "{\"stage\":\"INTERVIEW\",\"position\":1.0}",
+                        "position: " + INVALID),
+                Arguments.of(
+                        "PATCH",
+                        move,
+                        "{\"stage\":\"INTERVIEW\",\"position\":\"1\"}",
+                        "position: " + INVALID),
+                Arguments.of(
+                        "POST",
+                        "/api/applications",
+                        "{\"jobId\":1.5,\"candidateId\":1}",
+                        "jobId: " + INTEGER),
+                Arguments.of(
+                        "POST",
+                        "/api/applications",
+                        "{\"jobId\":1,\"candidateId\":\"1\"}",
+                        "candidateId: " + INTEGER),
+                Arguments.of("POST", "/api/jobs", "{\"title\":5}", "title: " + INVALID),
+                Arguments.of(
+                        "POST",
+                        "/api/jobs",
+                        "{\"title\":\"Dev\",\"department\":true}",
+                        "department: " + INVALID),
+                Arguments.of(
+                        "POST",
+                        "/api/candidates",
+                        "{\"fullName\":\"Laura\",\"email\":\"laura@example.com\",\"phone\":5551234}",
+                        "phone: " + INVALID),
+                Arguments.of(
+                        "POST",
+                        "/api/applications/999999/notes",
+                        "{\"content\":12}",
+                        "content: " + INVALID),
+                Arguments.of(
+                        "PATCH",
+                        "/api/users/999999",
+                        "{\"active\":\"true\"}",
+                        "active: " + INVALID),
+                Arguments.of("PATCH", "/api/users/999999", "{\"active\":1}", "active: " + INVALID),
+                Arguments.of("PATCH", rating, "{\"rating\":\"3\"}", "rating: " + INVALID),
+                Arguments.of("PATCH", rating, "{\"rating\":3.0}", "rating: " + INVALID));
+    }
+
+    @ParameterizedTest(name = "{0} {1} {2}")
+    @MethodSource("coercibleBodyValues")
+    void valuesOfTheWrongJsonTypeAreRejectedNotCoerced(
+            String method, String path, String body, String error) throws Exception {
+        assertValidationFailed(send(method, path, body), error);
+    }
+
+    @Test
+    void rejectedBodyCreatesNothing() throws Exception {
+        long before = userRepository.count();
+
+        Reply reply =
+                send(
+                        "POST",
+                        "/api/users",
+                        "{\"name\":\"Rita\",\"email\":\"rita@example.com\","
+                                + "\"password\":\"12345678\",\"role\":0}");
+
+        assertThat(reply.status()).isEqualTo(400);
+        assertThat(userRepository.count()).isEqualTo(before);
+    }
+
+    @Test
+    void validBodiesWithEnumNamesAndRealIntegersStillWork() throws Exception {
+        assertThat(
+                        send(
+                                        "POST",
+                                        "/api/users",
+                                        "{\"name\":\"Rita\",\"email\":\"rita@example.com\","
+                                                + "\"password\":\"12345678\",\"role\":\"RECRUITER\"}")
+                                .status())
+                .isEqualTo(201);
+        Reply move =
+                send(
+                        "PATCH",
+                        "/api/applications/999999/move",
+                        "{\"stage\":\"INTERVIEW\",\"position\":0}");
+        assertThat(move.status()).isEqualTo(404);
+        assertThat(send("PATCH", "/api/applications/999999/rating", "{\"rating\":4}").status())
+                .isEqualTo(404);
     }
 
     @ParameterizedTest(name = "{1} {2}")
