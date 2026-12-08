@@ -1,6 +1,8 @@
 package io.github.astvvg.ats.user.service;
 
 import io.github.astvvg.ats.common.BusinessConflictException;
+import io.github.astvvg.ats.common.ConstraintViolations;
+import io.github.astvvg.ats.common.PageRequests;
 import io.github.astvvg.ats.common.PageResponse;
 import io.github.astvvg.ats.common.ResourceNotFoundException;
 import io.github.astvvg.ats.user.domain.User;
@@ -9,15 +11,11 @@ import io.github.astvvg.ats.user.dto.UpdateUserStatusRequest;
 import io.github.astvvg.ats.user.dto.UserResponse;
 import io.github.astvvg.ats.user.repository.UserRepository;
 import java.util.Set;
-import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @Transactional
@@ -42,13 +40,7 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public PageResponse<UserResponse> list(Pageable pageable) {
-        for (Sort.Order order : pageable.getSort()) {
-            if (!SORTABLE_PROPERTIES.contains(order.getProperty())) {
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
-                        "Unsupported sort property: " + order.getProperty());
-            }
-        }
+        PageRequests.check(pageable, SORTABLE_PROPERTIES);
         return PageResponse.from(userRepository.findAll(pageable).map(userMapper::toResponse));
     }
 
@@ -67,7 +59,7 @@ public class UserService {
             return userMapper.toResponse(userRepository.saveAndFlush(user));
         } catch (DataIntegrityViolationException ex) {
             // A concurrent request may insert the same email between the check and the insert.
-            if (violatesEmailConstraint(ex)) {
+            if (ConstraintViolations.violates(ex, EMAIL_CONSTRAINT)) {
                 throw new BusinessConflictException(EMAIL_TAKEN);
             }
             throw ex;
@@ -86,15 +78,5 @@ public class UserService {
         }
         user.setActive(active);
         return userMapper.toResponse(user);
-    }
-
-    private static boolean violatesEmailConstraint(Throwable ex) {
-        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
-            if (cause instanceof ConstraintViolationException violation
-                    && EMAIL_CONSTRAINT.equalsIgnoreCase(violation.getConstraintName())) {
-                return true;
-            }
-        }
-        return false;
     }
 }

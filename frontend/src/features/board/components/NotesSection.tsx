@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -145,7 +145,7 @@ function NoteForm({ applicationId, onCreated }: NoteFormProps) {
 type NoteItemProps = {
   note: Note;
   canDelete: boolean;
-  onDelete: (note: Note) => void;
+  onDelete: (note: Note, trigger: HTMLElement) => void;
 };
 
 function NoteItem({ note, canDelete, onDelete }: NoteItemProps) {
@@ -168,7 +168,7 @@ function NoteItem({ note, canDelete, onDelete }: NoteItemProps) {
             size="icon-xs"
             className="text-muted-foreground"
             aria-label={`Eliminar nota de ${note.author.name}`}
-            onClick={() => onDelete(note)}
+            onClick={(event) => onDelete(note, event.currentTarget)}
           >
             <Trash2 aria-hidden="true" />
           </Button>
@@ -184,6 +184,9 @@ export function NotesSection({ applicationId }: { applicationId: number }) {
   const { user } = useAuth();
   const [page, setPage] = useState(0);
   const [pendingDelete, setPendingDelete] = useState<Note | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  // Where the focus goes once the confirmation closes.
+  const returnFocusRef = useRef<HTMLElement | null>(null);
   const query = useNotes(applicationId, page);
   const remove = useDeleteNote(applicationId);
 
@@ -208,6 +211,8 @@ export function NotesSection({ applicationId }: { applicationId: number }) {
     const onlyOnPage = (data?.content.length ?? 0) === 1;
     remove.mutate(pendingDelete.id, {
       onSuccess: () => {
+        // The button that opened the confirmation goes away with its note.
+        returnFocusRef.current = headingRef.current;
         toast.success("Nota eliminada.");
         if (onlyOnPage && page > 0) {
           setPage(page - 1);
@@ -220,7 +225,12 @@ export function NotesSection({ applicationId }: { applicationId: number }) {
 
   return (
     <section aria-labelledby="detail-notes-heading" className="space-y-3">
-      <h3 id="detail-notes-heading" className="font-medium">
+      <h3
+        ref={headingRef}
+        id="detail-notes-heading"
+        tabIndex={-1}
+        className="rounded-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
         Notas
       </h3>
       <NoteForm applicationId={applicationId} onCreated={() => setPage(0)} />
@@ -248,7 +258,10 @@ export function NotesSection({ applicationId }: { applicationId: number }) {
                 key={note.id}
                 note={note}
                 canDelete={canDelete(note)}
-                onDelete={setPendingDelete}
+                onDelete={(target, trigger) => {
+                  returnFocusRef.current = trigger;
+                  setPendingDelete(target);
+                }}
               />
             ))}
           </ul>
@@ -270,7 +283,15 @@ export function NotesSection({ applicationId }: { applicationId: number }) {
           }
         }}
       >
-        <DialogContent showCloseButton={false}>
+        <DialogContent
+          showCloseButton={false}
+          onCloseAutoFocus={(event) => {
+            // Opened without a DialogTrigger, so the focus is returned here.
+            event.preventDefault();
+            const target = returnFocusRef.current;
+            (target?.isConnected ? target : headingRef.current)?.focus();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>¿Eliminar la nota?</DialogTitle>
             <DialogDescription>

@@ -51,8 +51,11 @@ export function AppLayout() {
           </nav>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2 lg:flex-nowrap">
             <ThemeToggle />
-            <span className="text-sm">{user?.name}</span>
-            {role && <Badge variant="secondary">{ROLE_LABELS[role]}</Badge>}
+            {/* A phone has no room for them in one row; screen readers keep them. */}
+            <span className="sr-only sm:not-sr-only sm:flex sm:items-center sm:gap-3">
+              <span className="text-sm">{user?.name}</span>
+              {role && <Badge variant="secondary">{ROLE_LABELS[role]}</Badge>}
+            </span>
             <Button type="button" variant="outline" size="sm" onClick={logout}>
               Cerrar sesión
             </Button>

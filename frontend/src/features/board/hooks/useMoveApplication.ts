@@ -21,7 +21,13 @@ export function moveApplicationMutationKey(jobId: number) {
  * server once no move or rating of the job is pending. A rollback may bring
  * back an older rating for a moment; that final reload corrects it.
  */
-export function useMoveApplication(jobId: number) {
+export function useMoveApplication(
+  jobId: number,
+  options: {
+    /** Runs while the board still shows the move that is about to be undone. */
+    onBeforeRollback?: (applicationId: number, shown?: Board) => void;
+  } = {},
+) {
   const queryClient = useQueryClient();
   const boardKey = jobBoardQueryKey(jobId);
   const mutationKey = moveApplicationMutationKey(jobId);
@@ -47,7 +53,11 @@ export function useMoveApplication(jobId: number) {
       }
       return { previous };
     },
-    onError: (error, _variables, context) => {
+    onError: (error, { applicationId }, context) => {
+      options.onBeforeRollback?.(
+        applicationId,
+        queryClient.getQueryData<Board>(boardKey),
+      );
       if (context?.previous) {
         queryClient.setQueryData(boardKey, context.previous);
       }

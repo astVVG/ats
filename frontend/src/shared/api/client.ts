@@ -9,7 +9,7 @@ let tokenProvider: TokenProvider = () => null;
 let unauthorizedHandler: UnauthorizedHandler | null = null;
 
 export const apiClient = axios.create({
-  baseURL: "/api",
+  baseURL: `${import.meta.env.BASE_URL}api`,
   timeout: 10000,
   headers: { Accept: "application/json" },
 });

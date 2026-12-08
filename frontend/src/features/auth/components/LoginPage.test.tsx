@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -134,6 +134,63 @@ describe("LoginPage", () => {
     expect(
       await screen.findByText("must be a well-formed email"),
     ).toBeInTheDocument();
+  });
+
+  it("links server errors to their fields and ignores unknown fields", async () => {
+    loginMock.mockRejectedValue(
+      httpError(400, {
+        status: 400,
+        errors: [
+          { field: "email", message: "correo rechazado" },
+          { field: "password", message: "clave rechazada" },
+          { field: "otro", message: "campo ajeno" },
+        ],
+      }),
+    );
+    renderLogin();
+
+    await submit("ada@example.com", "Secreta-123");
+
+    expect(await screen.findByText("correo rechazado")).toHaveAttribute(
+      "id",
+      "login-email-error",
+    );
+    expect(screen.getByText("clave rechazada")).toHaveAttribute(
+      "id",
+      "login-password-error",
+    );
+    expect(screen.getByLabelText("Correo")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(screen.getByLabelText("Correo")).toHaveAccessibleDescription(
+      "correo rechazado",
+    );
+    expect(screen.getByLabelText("Contraseña")).toHaveAccessibleDescription(
+      "clave rechazada",
+    );
+    expect(screen.queryByText("campo ajeno")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps the error paragraph when the server message is empty", async () => {
+    loginMock.mockRejectedValue(
+      httpError(400, {
+        status: 400,
+        errors: [{ field: "email", message: "" }],
+      }),
+    );
+    renderLogin();
+
+    await submit("ada@example.com", "Secreta-123");
+
+    await waitFor(() =>
+      expect(screen.getByLabelText("Correo")).toHaveAttribute(
+        "aria-describedby",
+        "login-email-error",
+      ),
+    );
+    expect(document.getElementById("login-email-error")).toBeInTheDocument();
   });
 
   it("shows a generic message on network errors", async () => {

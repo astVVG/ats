@@ -178,7 +178,8 @@ describe("BoardPage", () => {
       "role",
       "status",
     );
-    expect(getJobBoardMock).toHaveBeenCalledWith(10);
+    // The lazy page mounts outside act, so the text can show before the request.
+    await waitFor(() => expect(getJobBoardMock).toHaveBeenCalledWith(10));
   });
 
   it("shows an error with retry", async () => {
@@ -342,6 +343,24 @@ describe("BoardPage", () => {
 
     expect(moveApplicationMock).not.toHaveBeenCalled();
     expect(names("APPLIED")).toEqual(["Ana", "Beto", "Carla"]);
+  });
+
+  it("returns the card without calling the API when released outside the columns", async () => {
+    renderBoard();
+    await screen.findByRole("heading", { name: "Desarrollador backend" });
+    const into = dragEvent(1, "OFFER") as never;
+    const outside = dragEvent(1, null) as never;
+
+    act(() => dnd.props?.onDragStart?.(into));
+    act(() => dnd.props?.onDragOver?.(into));
+    expect(names("OFFER")).toEqual(["Ana"]);
+    act(() => dnd.props?.onDragOver?.(outside));
+    expect(column("OFFER")).not.toHaveClass("ring-stage-offer");
+    act(() => dnd.props?.onDragEnd?.(outside));
+
+    expect(moveApplicationMock).not.toHaveBeenCalled();
+    expect(names("APPLIED")).toEqual(["Ana", "Beto", "Carla"]);
+    expect(names("OFFER")).toEqual([]);
   });
 
   it("shows the move at once, without a jump, and reloads once when saved", async () => {
@@ -649,5 +668,39 @@ describe("BoardPage", () => {
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/candidates/101"),
     );
+  });
+
+  it("gives the focus back to the handle after a rejected move", async () => {
+    const save = deferred();
+    moveApplicationMock.mockReturnValue(save.promise);
+    renderBoard();
+    await screen.findByRole("heading", { name: "Desarrollador backend" });
+    getJobBoardMock.mockReturnValue(new Promise(() => {}));
+    const handle = () =>
+      screen.getByRole("button", { name: "Mover postulación de Ana" });
+
+    drag(1, "REJECTED");
+    // dnd-kit leaves the focus on the moved card after a keyboard drop.
+    act(() => handle().focus());
+    await act(async () => save.reject(httpError(409)));
+
+    await waitFor(() => expect(names("APPLIED")).toContain("Ana"));
+    expect(handle()).toHaveFocus();
+  });
+
+  it("leaves the focus alone if it moved elsewhere before the rollback", async () => {
+    const save = deferred();
+    moveApplicationMock.mockReturnValue(save.promise);
+    renderBoard();
+    await screen.findByRole("heading", { name: "Desarrollador backend" });
+    getJobBoardMock.mockReturnValue(new Promise(() => {}));
+
+    drag(1, "REJECTED");
+    const elsewhere = screen.getByRole("link", { name: "Volver a vacantes" });
+    act(() => elsewhere.focus());
+    await act(async () => save.reject(httpError(409)));
+
+    await waitFor(() => expect(names("APPLIED")).toContain("Ana"));
+    expect(elsewhere).toHaveFocus();
   });
 });

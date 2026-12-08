@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchHealth } from "@/shared/api/health";
 import { BackendStatus } from "@/shared/components/BackendStatus";
@@ -50,5 +51,19 @@ describe("BackendStatus", () => {
     expect(
       await screen.findByText("Backend no disponible"),
     ).toBeInTheDocument();
+  });
+
+  it("offers a retry that checks again", async () => {
+    fetchHealthMock.mockRejectedValueOnce(new Error("Network Error"));
+    fetchHealthMock.mockResolvedValue({ status: "UP" });
+    renderStatus();
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Reintentar" }),
+    );
+
+    expect(await screen.findByText("Backend disponible")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
+    expect(fetchHealthMock).toHaveBeenCalledTimes(2);
   });
 });

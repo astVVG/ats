@@ -100,6 +100,14 @@ describe("JobsPage", () => {
 
     await user.type(screen.getByLabelText("Buscar"), "zzz");
 
+    // The previous list stays on screen until the filtered one is requested.
+    await waitFor(() =>
+      expect(listJobsMock).toHaveBeenLastCalledWith({
+        page: 0,
+        size: 20,
+        q: "zzz",
+      }),
+    );
     expect(
       await screen.findByText("No hay vacantes que coincidan con los filtros."),
     ).toBeInTheDocument();
@@ -246,5 +254,44 @@ describe("JobsPage", () => {
         "No se pudo cerrar la vacante. Inténtalo de nuevo.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("returns the focus to the row button when closing is cancelled", async () => {
+    listJobsMock.mockResolvedValue(pageOf([openJob]));
+    const user = userEvent.setup();
+    renderJobs();
+    await screen.findByText("Desarrollador backend");
+    const trigger = screen.getByRole("button", { name: "Cerrar" });
+
+    await user.click(trigger);
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Cancelar",
+      }),
+    );
+
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it("moves the focus to the page title after closing a job", async () => {
+    listJobsMock.mockResolvedValue(pageOf([openJob]));
+    updateJobStatusMock.mockResolvedValue({ ...openJob, status: "CLOSED" });
+    const user = userEvent.setup();
+    renderJobs();
+    await screen.findByText("Desarrollador backend");
+
+    await user.click(screen.getByRole("button", { name: "Cerrar" }));
+    const dialog = await screen.findByRole("dialog");
+    // The corner button is named in Spanish too.
+    expect(
+      within(dialog).getByRole("button", { name: "Cerrar" }),
+    ).toBeInTheDocument();
+    await user.click(
+      within(dialog).getByRole("button", { name: "Cerrar vacante" }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Vacantes" })).toHaveFocus(),
+    );
   });
 });

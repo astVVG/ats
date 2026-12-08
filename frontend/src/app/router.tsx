@@ -1,60 +1,85 @@
+import { Suspense, type ReactNode } from "react";
 import { createBrowserRouter, type RouteObject } from "react-router";
 import { AppLayout } from "@/app/AppLayout";
-import { HomePage } from "@/app/pages/HomePage";
+import {
+  BoardPage,
+  CandidateDetailPage,
+  CandidatesPage,
+  CreateCandidatePage,
+  CreateJobPage,
+  EditCandidatePage,
+  EditJobPage,
+  HomePage,
+  JobsPage,
+  LoginPage,
+  MetricsPage,
+  ThemePreviewPage,
+  UsersPage,
+} from "@/app/lazyPages";
 import { NotFoundPage } from "@/app/pages/NotFoundPage";
-import { LoginPage } from "@/features/auth/components/LoginPage";
+import { PageLoading, RouteError } from "@/app/RouteStates";
 import { RequireAuth } from "@/features/auth/components/RequireAuth";
 import { RequireRole } from "@/features/auth/components/RequireRole";
-import { BoardPage } from "@/features/board/components/BoardPage";
-import { CandidateDetailPage } from "@/features/candidates/components/CandidateDetailPage";
-import { CandidatesPage } from "@/features/candidates/components/CandidatesPage";
-import { CreateCandidatePage } from "@/features/candidates/components/CreateCandidatePage";
-import { EditCandidatePage } from "@/features/candidates/components/EditCandidatePage";
-import { CreateJobPage } from "@/features/jobs/components/CreateJobPage";
-import { EditJobPage } from "@/features/jobs/components/EditJobPage";
-import { JobsPage } from "@/features/jobs/components/JobsPage";
-import { MetricsPage } from "@/features/metrics/components/MetricsPage";
-import { UsersPage } from "@/features/users/components/UsersPage";
+
+/**
+ * A boundary of its own per screen: React Router changes routes in a transition,
+ * and only a new boundary shows its fallback then.
+ */
+function screen(name: string, element: ReactNode, fullScreen = false) {
+  return (
+    <Suspense key={name} fallback={<PageLoading fullScreen={fullScreen} />}>
+      {element}
+    </Suspense>
+  );
+}
 
 // Only in development; the production build drops the page and its import.
 const devRoutes: RouteObject[] = import.meta.env.DEV
-  ? [
-      {
-        path: "dev/theme",
-        lazy: async () => {
-          const { ThemePreviewPage } =
-            await import("@/app/pages/ThemePreviewPage");
-          return { Component: ThemePreviewPage };
-        },
-      },
-    ]
+  ? [{ path: "dev/theme", element: screen("theme", <ThemePreviewPage />) }]
   : [];
 
-export const routes: RouteObject[] = [
-  { path: "/login", element: <LoginPage /> },
+const pageRoutes: RouteObject[] = [
+  { index: true, element: screen("home", <HomePage />) },
+  { path: "jobs", element: screen("jobs", <JobsPage />) },
+  { path: "jobs/new", element: screen("job-new", <CreateJobPage />) },
+  { path: "jobs/:id/edit", element: screen("job-edit", <EditJobPage />) },
+  { path: "jobs/:id/board", element: screen("board", <BoardPage />) },
+  { path: "candidates", element: screen("candidates", <CandidatesPage />) },
   {
-    element: <RequireAuth />,
+    path: "candidates/new",
+    element: screen("candidate-new", <CreateCandidatePage />),
+  },
+  {
+    path: "candidates/:id",
+    element: screen("candidate", <CandidateDetailPage />),
+  },
+  {
+    path: "candidates/:id/edit",
+    element: screen("candidate-edit", <EditCandidatePage />),
+  },
+  { path: "metrics", element: screen("metrics", <MetricsPage />) },
+  {
+    element: <RequireRole role="ADMIN" />,
+    children: [{ path: "users", element: screen("users", <UsersPage />) }],
+  },
+  ...devRoutes,
+  { path: "*", element: <NotFoundPage /> },
+];
+
+export const routes: RouteObject[] = [
+  {
+    errorElement: <RouteError fullScreen />,
     children: [
+      { path: "/login", element: screen("login", <LoginPage />, true) },
       {
-        path: "/",
-        element: <AppLayout />,
+        element: <RequireAuth />,
         children: [
-          { index: true, element: <HomePage /> },
-          { path: "jobs", element: <JobsPage /> },
-          { path: "jobs/new", element: <CreateJobPage /> },
-          { path: "jobs/:id/edit", element: <EditJobPage /> },
-          { path: "jobs/:id/board", element: <BoardPage /> },
-          { path: "candidates", element: <CandidatesPage /> },
-          { path: "candidates/new", element: <CreateCandidatePage /> },
-          { path: "candidates/:id", element: <CandidateDetailPage /> },
-          { path: "candidates/:id/edit", element: <EditCandidatePage /> },
-          { path: "metrics", element: <MetricsPage /> },
           {
-            element: <RequireRole role="ADMIN" />,
-            children: [{ path: "users", element: <UsersPage /> }],
+            path: "/",
+            element: <AppLayout />,
+            // Errors stay inside the layout, so the navigation keeps working.
+            children: [{ errorElement: <RouteError />, children: pageRoutes }],
           },
-          ...devRoutes,
-          { path: "*", element: <NotFoundPage /> },
         ],
       },
     ],
@@ -62,5 +87,5 @@ export const routes: RouteObject[] = [
 ];
 
 export function createAppRouter() {
-  return createBrowserRouter(routes);
+  return createBrowserRouter(routes, { basename: import.meta.env.BASE_URL });
 }

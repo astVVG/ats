@@ -16,10 +16,17 @@ import {
 type CloseJobDialogProps = {
   /** The job to close; the dialog is open while it is set. */
   job: Job | null;
-  onDone: () => void;
+  /** `closed` tells whether the job was closed or the dialog dismissed. */
+  onDone: (closed: boolean) => void;
+  /** Element that gets the focus back once the dialog has closed. */
+  returnFocusTo: () => HTMLElement | null;
 };
 
-export function CloseJobDialog({ job, onDone }: CloseJobDialogProps) {
+export function CloseJobDialog({
+  job,
+  onDone,
+  returnFocusTo,
+}: CloseJobDialogProps) {
   const closeJob = useCloseJob();
   const [error, setError] = useState<string | null>(null);
 
@@ -28,7 +35,7 @@ export function CloseJobDialog({ job, onDone }: CloseJobDialogProps) {
       return;
     }
     setError(null);
-    onDone();
+    onDone(false);
   };
 
   const confirm = async () => {
@@ -39,7 +46,7 @@ export function CloseJobDialog({ job, onDone }: CloseJobDialogProps) {
     try {
       await closeJob.mutateAsync(job.id);
       toast.success("Vacante cerrada");
-      onDone();
+      onDone(true);
     } catch {
       setError("No se pudo cerrar la vacante. Inténtalo de nuevo.");
     }
@@ -47,7 +54,13 @@ export function CloseJobDialog({ job, onDone }: CloseJobDialogProps) {
 
   return (
     <Dialog open={job !== null} onOpenChange={(open) => !open && dismiss()}>
-      <DialogContent>
+      <DialogContent
+        onCloseAutoFocus={(event) => {
+          // Opened without a DialogTrigger, so the focus is returned here.
+          event.preventDefault();
+          returnFocusTo()?.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Cerrar vacante</DialogTitle>
           <DialogDescription>

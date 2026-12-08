@@ -122,6 +122,48 @@ describe("QuickCandidateForm", () => {
     );
   });
 
+  it("keeps the last message per field and warns about unknown fields", async () => {
+    const { user } = renderForm({
+      onSubmit: vi.fn().mockRejectedValue(
+        httpError(400, {
+          status: 400,
+          errors: [
+            { field: "fullName", message: "primer mensaje" },
+            { field: "fullName", message: "segundo mensaje" },
+            { field: "otro", message: "campo ajeno" },
+          ],
+        }),
+      ),
+    });
+
+    await user.type(nameField(), "Nora Díaz");
+    await user.type(emailField(), "nora@example.com");
+    await user.click(submit());
+
+    expect(
+      await screen.findByText("Revisa los datos del formulario."),
+    ).toBeInTheDocument();
+    expect(nameField()).toHaveAccessibleDescription("segundo mensaje");
+    expect(screen.queryByText("primer mensaje")).not.toBeInTheDocument();
+    expect(screen.queryByText("campo ajeno")).not.toBeInTheDocument();
+  });
+
+  it("shows the general error for a 400 without field errors", async () => {
+    const { user } = renderForm({
+      onSubmit: vi.fn().mockRejectedValue(httpError(400, { status: 400 })),
+    });
+
+    await user.type(nameField(), "Nora Díaz");
+    await user.type(emailField(), "nora@example.com");
+    await user.click(submit());
+
+    expect(
+      await screen.findByText(
+        "No se pudo crear el candidato. Inténtalo de nuevo.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("shows a general error for other failures", async () => {
     const { user } = renderForm({
       onSubmit: vi.fn().mockRejectedValue(httpError(500)),

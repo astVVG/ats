@@ -7,7 +7,9 @@ import { z } from "zod";
 import { useLogin } from "@/features/auth/hooks/useLogin";
 import { useSessionStore } from "@/features/auth/store";
 import { getProblemDetail } from "@/shared/api/errors";
+import { FieldError } from "@/shared/components/FieldError";
 import { ThemeToggle } from "@/shared/components/ThemeToggle";
+import { applyFieldErrors } from "@/shared/lib/field-errors";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { Button } from "@/shared/ui/button";
 import {
@@ -36,10 +38,6 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 type LoginField = keyof LoginFormValues;
 
 const LOGIN_FIELDS: readonly LoginField[] = ["email", "password"];
-
-function isLoginField(field: string): field is LoginField {
-  return (LOGIN_FIELDS as readonly string[]).includes(field);
-}
 
 /** Path saved by RequireAuth before redirecting here. */
 function redirectTarget(state: unknown): string {
@@ -83,11 +81,8 @@ export function LoginPage() {
       if (status === 401) {
         setFormError("Correo o contraseña incorrectos");
       } else if (status === 400 && problem?.errors?.length) {
-        for (const { field, message } of problem.errors) {
-          if (isLoginField(field)) {
-            setError(field, { message });
-          }
-        }
+        // Errors for fields this form does not have are not shown.
+        applyFieldErrors(problem.errors, LOGIN_FIELDS, setError);
       } else {
         setFormError(
           "No se pudo iniciar sesión. Revisa tu conexión e inténtalo de nuevo.",
@@ -127,11 +122,11 @@ export function LoginPage() {
                 }
                 {...register("email")}
               />
-              {errors.email && (
-                <p id="login-email-error" className="text-sm text-destructive">
-                  {errors.email.message}
-                </p>
-              )}
+              <FieldError
+                id="login-email-error"
+                message={errors.email?.message}
+                show={Boolean(errors.email)}
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="login-password">Contraseña</Label>
@@ -145,14 +140,11 @@ export function LoginPage() {
                 }
                 {...register("password")}
               />
-              {errors.password && (
-                <p
-                  id="login-password-error"
-                  className="text-sm text-destructive"
-                >
-                  {errors.password.message}
-                </p>
-              )}
+              <FieldError
+                id="login-password-error"
+                message={errors.password?.message}
+                show={Boolean(errors.password)}
+              />
             </div>
             <Button type="submit" className="w-full" disabled={isSubmitting}>
               {isSubmitting ? "Iniciando sesión…" : "Iniciar sesión"}

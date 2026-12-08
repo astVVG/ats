@@ -8,7 +8,7 @@ Mini ATS es un sistema de seguimiento de candidatos (Applicant Tracking System) 
 | ------------- | ----------------------------------- |
 | Backend       | Spring Boot 3, Java 21, Maven       |
 | Frontend      | React, TypeScript                   |
-| Base de datos | PostgreSQL 16 (esquema con Flyway)  |
+| Base de datos | MySQL 8.4 (esquema con Flyway)      |
 
 ## Estructura
 
@@ -18,7 +18,7 @@ ats/
   frontend/   Aplicación web (React + TypeScript)
   docs/       Documentación del proyecto
     adr/      Registros de decisiones de arquitectura
-  infra/      Infraestructura y despliegue (Etapa 6)
+  infra/      Docker Compose, Jenkinsfile y .env.example
   .github/    Plantillas de GitHub
 ```
 
@@ -30,12 +30,14 @@ Para preparar el entorno local (hooks de git y atajos de `make`), consulta [Herr
 
 ## Base de datos de desarrollo
 
-1. Copia `.env.example` a `.env` y asigna una contraseña en `DB_PASSWORD`. El `.env` también define `JWT_SECRET` (valor aleatorio de al menos 32 caracteres) y las variables `ADMIN_EMAIL`, `ADMIN_PASSWORD` y `ADMIN_NAME` del administrador inicial, que se crea al arrancar si no existe.
-2. Levanta PostgreSQL 16:
+1. Copia `infra/.env.example` a `infra/.env` y asigna contraseñas en `DB_PASSWORD` y `DB_ROOT_PASSWORD`; ambas son obligatorias. El `infra/.env` también define `JWT_SECRET` (valor aleatorio de al menos 32 caracteres) y las variables `ADMIN_EMAIL`, `ADMIN_PASSWORD` y `ADMIN_NAME` del administrador inicial, que se crea al arrancar si no existe.
+2. Levanta MySQL 8.4:
 
    ```bash
-   docker compose -f docker-compose.dev.yml up -d
+   docker compose --project-directory infra up -d mysql
    ```
+
+   Si ya tenías datos locales, agrega `COMPOSE_PROJECT_NAME=ats` a `infra/.env` para seguir usando el mismo volumen.
 
 3. Desde `backend/`, ejecuta el backend:
 
@@ -73,3 +75,4 @@ Requiere el backend en ejecución en http://localhost:8080. El archivo generado 
 
 - [Guía de contribución](CONTRIBUTING.md)
 - [Etapas del proyecto](docs/stages.md)
+- [Despliegue](docs/deploy-test.md)

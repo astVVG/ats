@@ -1,0 +1,8 @@
+target/
+.env*
+.git
+.gitignore
+uploads/
+.idea/
+.vscode/
+*.iml
