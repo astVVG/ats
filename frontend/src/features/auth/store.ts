@@ -2,7 +2,9 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { User } from "@/features/auth/types";
 
-export const SESSION_STORAGE_KEY = "ats.session";
+const APP_BASE = import.meta.env.BASE_URL;
+export const SESSION_STORAGE_KEY =
+  APP_BASE === "/" ? "ats.session" : `ats.session:${APP_BASE}`;
 
 type SessionState = {
   token: string | null;

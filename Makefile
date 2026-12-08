@@ -1,4 +1,4 @@
-COMPOSE := docker compose
+COMPOSE := docker compose --project-directory infra
 
 .DEFAULT_GOAL := help
 

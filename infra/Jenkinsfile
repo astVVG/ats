@@ -1,0 +1,137 @@
+pipeline {
+    agent any
+
+    options {
+        timeout(time: 30, unit: 'MINUTES')
+        disableConcurrentBuilds()
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+    }
+
+    environment {
+        CI = 'true'
+        HUSKY = '0'
+    }
+
+    stages {
+        stage('Prepare') {
+            steps {
+                script {
+                    def branch = (env.BRANCH_NAME ?: env.GIT_BRANCH ?: '').replaceFirst(/^origin\//, '')
+                    if (!(branch in ['test', 'prod'])) {
+                        error "Branch '${branch}' is not deployed: only test and prod"
+                    }
+                    env.APP_ENV = branch
+                    env.COMPOSE_PROJECT_NAME = "ats-${branch}"
+                    env.ENV_CREDENTIAL = "ats-${branch}-env"
+                    env.VITE_BASE = branch == 'prod' ? '/ats/' : '/ats-test/'
+                }
+                echo "Deploying ${env.APP_ENV} under ${env.VITE_BASE}"
+            }
+        }
+
+        stage('Tooling check') {
+            steps {
+                sh '''
+                    if ! java -version 2>&1 | head -n 1 | grep -Eq 'version "21[."]'; then
+                        echo "JDK 21 is required. Found:"
+                        java -version
+                        exit 1
+                    fi
+                    case "$(node -v)" in
+                        v24*) ;;
+                        *) echo "Node 24 is required. Found: $(node -v)"; exit 1 ;;
+                    esac
+                    java -version
+                    node -v
+                    npm -v
+                    docker version
+                '''
+            }
+        }
+
+        stage('Backend') {
+            steps {
+                dir('backend') {
+                    sh './mvnw -B verify'
+                }
+            }
+            post {
+                always {
+                    junit allowEmptyResults: true, testResults: 'backend/target/surefire-reports/*.xml'
+                }
+            }
+        }
+
+        stage('Frontend') {
+            steps {
+                withEnv(['VITE_BASE=/']) {
+                    dir('frontend') {
+                        sh 'npm ci'
+                        sh 'npm run lint'
+                        sh 'npm run test'
+                        sh 'npm run build'
+                    }
+                }
+            }
+        }
+
+        stage('Build images') {
+            steps {
+                compose('build --pull')
+            }
+        }
+
+        stage('Start services') {
+            steps {
+                compose('up -d --remove-orphans')
+            }
+        }
+
+        stage('Verify deployment') {
+            steps {
+                sh '''
+                    ok=0
+                    for i in $(seq 1 36); do
+                        health=$(docker inspect -f '{{.State.Health.Status}}' "ats-backend-${APP_ENV}" 2>/dev/null || true)
+                        code=$(docker run --rm --network proxy-net curlimages/curl:latest \
+                            -s -o /dev/null -w '%{http_code}' "http://ats-frontend-${APP_ENV}/" || true)
+                        if [ "$health" = "healthy" ] && [ "$code" = "200" ]; then
+                            ok=1
+                            break
+                        fi
+                        echo "Waiting (${i}/36): backend=${health:-n/a} frontend=${code}"
+                        sleep 5
+                    done
+                    if [ "$ok" != "1" ]; then
+                        echo "The deployment was not healthy after 3 minutes"
+                        exit 1
+                    fi
+                    echo "Backend healthy and frontend answers 200"
+                '''
+            }
+        }
+
+        stage('Clean up') {
+            steps {
+                sh 'docker image prune -f'
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "ATS ${env.APP_ENV} deployed"
+        }
+        failure {
+            echo 'Pipeline failed. Service status and recent logs:'
+            sh 'docker ps -a --filter "name=ats-.*-${APP_ENV}" || true'
+            sh 'docker logs --tail 80 "ats-backend-${APP_ENV}" || true'
+        }
+    }
+}
+
+def compose(String args) {
+    withCredentials([file(credentialsId: env.ENV_CREDENTIAL, variable: 'ENV_FILE')]) {
+        sh "docker compose -f infra/docker-compose.yml --env-file \"\$ENV_FILE\" ${args}"
+    }
+}
