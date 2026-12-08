@@ -31,17 +31,14 @@ export function AppLayout() {
             aria-label="Principal"
             className="order-last -mx-4 flex w-[calc(100%+2rem)] items-center gap-4 overflow-x-auto px-4 pb-1 whitespace-nowrap lg:order-none lg:mx-0 lg:w-auto lg:overflow-visible lg:px-0 lg:pb-0"
           >
-            <NavLink to="/" end className={navLinkClass}>
-              Inicio
+            <NavLink to="/metrics" className={navLinkClass}>
+              Métricas
             </NavLink>
             <NavLink to="/jobs" className={navLinkClass}>
               Vacantes
             </NavLink>
             <NavLink to="/candidates" className={navLinkClass}>
               Candidatos
-            </NavLink>
-            <NavLink to="/metrics" className={navLinkClass}>
-              Métricas
             </NavLink>
             {role === "ADMIN" && (
               <NavLink to="/users" className={navLinkClass}>

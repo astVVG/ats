@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Providers } from "@/app/providers";
 import { fetchMe, login } from "@/features/auth/api";
 import { LoginPage } from "@/features/auth/components/LoginPage";
+import { RequireGuest } from "@/features/auth/components/RequireGuest";
 import { useSessionStore } from "@/features/auth/store";
 import {
   adminUser,
@@ -24,7 +25,10 @@ const fetchMeMock = vi.mocked(fetchMe);
 function renderLogin(from?: string) {
   const router = createMemoryRouter(
     [
-      { path: "/login", element: <LoginPage /> },
+      {
+        element: <RequireGuest />,
+        children: [{ path: "/login", element: <LoginPage /> }],
+      },
       { path: "/", element: <p>Pantalla de inicio</p> },
       { path: "/users", element: <p>Pantalla de usuarios</p> },
     ],
@@ -105,6 +109,26 @@ describe("LoginPage", () => {
     await submit("ada@example.com", "Secreta-123");
 
     expect(await screen.findByText("Pantalla de usuarios")).toBeInTheDocument();
+  });
+
+  it("shows and hides the password without submitting", async () => {
+    renderLogin();
+    const user = userEvent.setup();
+    const password = screen.getByLabelText("Contraseña");
+    await user.type(password, "Secreta-123");
+    expect(password).toHaveAttribute("type", "password");
+
+    await user.click(
+      screen.getByRole("button", { name: "Mostrar contraseña" }),
+    );
+    expect(password).toHaveAttribute("type", "text");
+    expect(password).toHaveValue("Secreta-123");
+
+    await user.click(
+      screen.getByRole("button", { name: "Ocultar contraseña" }),
+    );
+    expect(password).toHaveAttribute("type", "password");
+    expect(loginMock).not.toHaveBeenCalled();
   });
 
   it("shows a generic message on invalid credentials", async () => {

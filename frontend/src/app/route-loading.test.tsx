@@ -10,7 +10,7 @@ import { renderRoute, signIn, signOut } from "@/test/utils";
 vi.mock("@/test/preloadPages", () => ({}));
 
 // Stands in for a slow network: the page module arrives when the test says so.
-const homeDownload = vi.hoisted(() => {
+const metricsDownload = vi.hoisted(() => {
   let finish: () => void = () => {};
   const done = new Promise<void>((resolve) => {
     finish = resolve;
@@ -18,9 +18,9 @@ const homeDownload = vi.hoisted(() => {
   return { done, finish: () => finish() };
 });
 
-vi.mock("@/app/pages/HomePage", async () => {
-  await homeDownload.done;
-  return { HomePage: () => <h1>Inicio descargado</h1> };
+vi.mock("@/features/metrics/components/MetricsPage", async () => {
+  await metricsDownload.done;
+  return { MetricsPage: () => <h1>Métricas descargadas</h1> };
 });
 
 // Stands in for a chunk that cannot be downloaded.
@@ -54,10 +54,10 @@ describe("route code splitting", () => {
     );
     expect(screen.getByRole("link", { name: "Vacantes" })).toBeInTheDocument();
 
-    homeDownload.finish();
+    metricsDownload.finish();
 
     expect(
-      await screen.findByRole("heading", { name: "Inicio descargado" }),
+      await screen.findByRole("heading", { name: "Métricas descargadas" }),
     ).toBeInTheDocument();
     expect(screen.queryByText("Cargando página…")).toBeNull();
   });
