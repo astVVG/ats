@@ -281,7 +281,7 @@ describe("MetricsPage", () => {
     await screen.findByText("3 días");
     expect(funnelMock).toHaveBeenCalledTimes(1);
 
-    await act(() => router.navigate("/"));
+    await act(() => router.navigate("/nada"));
     await act(() => router.navigate("/metrics"));
 
     await waitFor(() => expect(funnelMock).toHaveBeenCalledTimes(2));

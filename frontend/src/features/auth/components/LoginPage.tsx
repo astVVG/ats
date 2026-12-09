@@ -1,11 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { isAxiosError } from "axios";
+import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Navigate, useLocation } from "react-router";
 import { z } from "zod";
 import { useLogin } from "@/features/auth/hooks/useLogin";
-import { useSessionStore } from "@/features/auth/store";
 import { getProblemDetail } from "@/shared/api/errors";
 import { FieldError } from "@/shared/components/FieldError";
 import { ThemeToggle } from "@/shared/components/ThemeToggle";
@@ -39,24 +38,10 @@ type LoginField = keyof LoginFormValues;
 
 const LOGIN_FIELDS: readonly LoginField[] = ["email", "password"];
 
-/** Path saved by RequireAuth before redirecting here. */
-function redirectTarget(state: unknown): string {
-  if (typeof state === "object" && state !== null && "from" in state) {
-    const { from } = state;
-    if (typeof from === "string" && from.startsWith("/") && from !== "/login") {
-      return from;
-    }
-  }
-  return "/";
-}
-
 export function LoginPage() {
-  const location = useLocation();
-  const isAuthenticated = useSessionStore(
-    (state) => state.token !== null && state.user !== null,
-  );
   const loginMutation = useLogin();
   const [formError, setFormError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
   const {
     register,
     handleSubmit,
@@ -66,10 +51,6 @@ export function LoginPage() {
     resolver: zodResolver(loginSchema),
     defaultValues: { email: "", password: "" },
   });
-
-  if (isAuthenticated) {
-    return <Navigate to={redirectTarget(location.state)} replace />;
-  }
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
@@ -130,16 +111,36 @@ export function LoginPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="login-password">Contraseña</Label>
-              <Input
-                id="login-password"
-                type="password"
-                autoComplete="current-password"
-                aria-invalid={errors.password ? true : undefined}
-                aria-describedby={
-                  errors.password ? "login-password-error" : undefined
-                }
-                {...register("password")}
-              />
+              <div className="relative">
+                <Input
+                  id="login-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  className="pr-10"
+                  aria-invalid={errors.password ? true : undefined}
+                  aria-describedby={
+                    errors.password ? "login-password-error" : undefined
+                  }
+                  {...register("password")}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="absolute top-0 right-0 text-muted-foreground"
+                  aria-label={
+                    showPassword ? "Ocultar contraseña" : "Mostrar contraseña"
+                  }
+                  aria-controls="login-password"
+                  onClick={() => setShowPassword((shown) => !shown)}
+                >
+                  {showPassword ? (
+                    <EyeOff aria-hidden="true" />
+                  ) : (
+                    <Eye aria-hidden="true" />
+                  )}
+                </Button>
+              </div>
               <FieldError
                 id="login-password-error"
                 message={errors.password?.message}

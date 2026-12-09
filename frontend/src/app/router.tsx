@@ -1,5 +1,5 @@
 import { Suspense, type ReactNode } from "react";
-import { createBrowserRouter, type RouteObject } from "react-router";
+import { createBrowserRouter, Navigate, type RouteObject } from "react-router";
 import { AppLayout } from "@/app/AppLayout";
 import {
   BoardPage,
@@ -9,7 +9,6 @@ import {
   CreateJobPage,
   EditCandidatePage,
   EditJobPage,
-  HomePage,
   JobsPage,
   LoginPage,
   MetricsPage,
@@ -19,6 +18,7 @@ import {
 import { NotFoundPage } from "@/app/pages/NotFoundPage";
 import { PageLoading, RouteError } from "@/app/RouteStates";
 import { RequireAuth } from "@/features/auth/components/RequireAuth";
+import { RequireGuest } from "@/features/auth/components/RequireGuest";
 import { RequireRole } from "@/features/auth/components/RequireRole";
 
 /**
@@ -39,7 +39,8 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
   : [];
 
 const pageRoutes: RouteObject[] = [
-  { index: true, element: screen("home", <HomePage />) },
+  // Metrics is the main screen; replace keeps "/" out of the history.
+  { index: true, element: <Navigate to="/metrics" replace /> },
   { path: "jobs", element: screen("jobs", <JobsPage />) },
   { path: "jobs/new", element: screen("job-new", <CreateJobPage />) },
   { path: "jobs/:id/edit", element: screen("job-edit", <EditJobPage />) },
@@ -70,7 +71,12 @@ export const routes: RouteObject[] = [
   {
     errorElement: <RouteError fullScreen />,
     children: [
-      { path: "/login", element: screen("login", <LoginPage />, true) },
+      {
+        element: <RequireGuest />,
+        children: [
+          { path: "/login", element: screen("login", <LoginPage />, true) },
+        ],
+      },
       {
         element: <RequireAuth />,
         children: [

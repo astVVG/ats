@@ -46,8 +46,8 @@ function acceptLogin(sent: SentRequest[]) {
       sent.push(await describeRequest(request));
       return HttpResponse.json(recruiterUser);
     }),
-    // The home page asks for it.
-    http.get("/actuator/health", () => HttpResponse.json({ status: "UP" })),
+    // The main screen asks for these; their data does not matter here.
+    http.get("/api/metrics/*", () => problem(500, { detail: "Not needed" })),
   );
 }
 
@@ -70,7 +70,7 @@ describe("login flow", () => {
     signOut();
   });
 
-  it("logs in, goes home and sends the token from then on", async () => {
+  it("logs in, opens Metrics and sends the token from then on", async () => {
     const sent: SentRequest[] = [];
     acceptLogin(sent);
     server.use(listJobs(sent, [buildJob()]));
@@ -79,9 +79,9 @@ describe("login flow", () => {
     const user = await logIn();
 
     expect(
-      await screen.findByRole("heading", { name: "Mini ATS" }),
+      await screen.findByRole("heading", { name: "Métricas" }),
     ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/");
+    expect(router.state.location.pathname).toBe("/metrics");
     expect(sent).toEqual([
       {
         method: "POST",
@@ -102,7 +102,8 @@ describe("login flow", () => {
     expect(
       await screen.findByText("Desarrollador backend"),
     ).toBeInTheDocument();
-    expect(sent[2]).toMatchObject({
+    // Metrics also asks for jobs, so the last request is the one of this screen.
+    expect(sent.at(-1)).toMatchObject({
       method: "GET",
       path: expect.stringMatching(/^\/api\/jobs\?/) as string,
       authorization: "Bearer token-nuevo",

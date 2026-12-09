@@ -7,11 +7,6 @@ export const LoginPage = lazy(() =>
     default: m.LoginPage,
   })),
 );
-export const HomePage = lazy(() =>
-  download(import("@/app/pages/HomePage")).then((m) => ({
-    default: m.HomePage,
-  })),
-);
 export const BoardPage = lazy(() =>
   download(import("@/features/board/components/BoardPage")).then((m) => ({
     default: m.BoardPage,
