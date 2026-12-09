@@ -1,7 +1,14 @@
-import { useCallback, useState } from "react";
-import { Navigate, Outlet, useLocation } from "react-router";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { Navigate, Outlet, useHref, useLocation } from "react-router";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useLogout } from "@/features/auth/hooks/useLogout";
+import { installAuthenticatedHistoryBackstop } from "@/features/auth/historyBackstop";
 import { Button } from "@/shared/ui/button";
 
 /** Available to child routes through useOutletContext. */
@@ -14,6 +21,33 @@ export function RequireAuth() {
   const endSession = useLogout();
   const location = useLocation();
   const [loggingOut, setLoggingOut] = useState(false);
+  const currentHref = useHref(location);
+  const currentHrefRef = useRef(currentHref);
+  const historyState: unknown = window.history.state;
+  const historyIndex =
+    typeof historyState === "object" && historyState !== null
+      ? Reflect.get(historyState, "idx")
+      : null;
+  const currentHistoryIndexRef = useRef(
+    typeof historyIndex === "number" ? historyIndex : null,
+  );
+
+  useLayoutEffect(() => {
+    currentHrefRef.current = currentHref;
+    currentHistoryIndexRef.current =
+      typeof historyIndex === "number" ? historyIndex : null;
+  });
+
+  useEffect(() => {
+    if (token === null || isLoading || isError) {
+      return;
+    }
+
+    return installAuthenticatedHistoryBackstop(
+      () => currentHrefRef.current,
+      () => currentHistoryIndexRef.current,
+    );
+  }, [token, isLoading, isError]);
 
   const logout = useCallback(() => {
     setLoggingOut(true);
