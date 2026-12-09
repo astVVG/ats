@@ -43,9 +43,6 @@ export function MetricsPage() {
     <section className="space-y-6">
       <div className="space-y-2">
         <h1 className="text-3xl font-bold">Métricas</h1>
-        <p className="text-muted-foreground">
-          Embudo de contratación, tiempo por etapa y tiempo de contratación.
-        </p>
       </div>
 
       <MetricsFilters values={values} onChange={setValues} />
