@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -15,8 +15,16 @@ import {
   recruiterUser,
 } from "@/test/utils";
 
-vi.mock("@/shared/api/health", () => ({
-  fetchHealth: vi.fn().mockResolvedValue({ status: "UP" }),
+// The main screen is Metrics; its requests stay pending in these tests.
+vi.mock("@/features/metrics/api", () => ({
+  getFunnel: vi.fn(() => new Promise(() => {})),
+  getTimeInStage: vi.fn(() => new Promise(() => {})),
+  getTimeToHire: vi.fn(() => new Promise(() => {})),
+}));
+
+vi.mock("@/features/jobs/api", () => ({
+  listJobs: vi.fn(() => new Promise(() => {})),
+  getJob: vi.fn(() => new Promise(() => {})),
 }));
 
 vi.mock("@/features/auth/api", () => ({
@@ -60,16 +68,16 @@ describe("app router", () => {
     localStorage.clear();
   });
 
-  it("renders the home page at / with a session", async () => {
+  it("opens Metrics as the main screen", async () => {
     signIn(adminUser);
-    renderAt("/");
+    const router = renderAt("/");
 
     expect(
-      await screen.findByRole("heading", { name: "Mini ATS" }),
+      await screen.findByRole("heading", { name: "Métricas" }),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Comenzar" }),
-    ).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/metrics");
+    expect(screen.queryByRole("link", { name: "Inicio" })).toBeNull();
+    expect(screen.queryByText("Backend disponible")).toBeNull();
     expect(screen.getByText("Ada Admin")).toBeInTheDocument();
     expect(screen.getByText("Administrador")).toBeInTheDocument();
   });
@@ -191,9 +199,9 @@ describe("app router", () => {
     const router = renderAt("/users");
 
     expect(
-      await screen.findByRole("heading", { name: "Mini ATS" }),
+      await screen.findByRole("heading", { name: "Métricas" }),
     ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/");
+    expect(router.state.location.pathname).toBe("/metrics");
     expect(
       screen.queryByRole("link", { name: "Usuarios" }),
     ).not.toBeInTheDocument();
@@ -255,6 +263,46 @@ describe("app router", () => {
     // Another ADMIN could open /users, so landing on / proves nothing was kept.
     await logIn("bea@example.com");
     expect(await screen.findByText("Bea Admin")).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/");
+    expect(router.state.location.pathname).toBe("/metrics");
+  });
+
+  // After a reload only the token is persisted, and the form must not show.
+  it.each([adminUser, null])(
+    "keeps a signed-in user away from /login (user loaded: %#)",
+    async (loaded) => {
+      useSessionStore.setState({ token: "token-123", user: loaded });
+      vi.mocked(fetchMe).mockResolvedValue(adminUser);
+      const router = renderAt("/login");
+
+      expect(await screen.findByText("Ada Admin")).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe("/metrics");
+      expect(screen.queryByLabelText("Contraseña")).toBeNull();
+    },
+  );
+
+  it("does not go back to the login form with the history", async () => {
+    vi.mocked(login).mockResolvedValue(loginResponse("token-123"));
+    vi.mocked(fetchMe).mockResolvedValue(adminUser);
+    const router = createMemoryRouter(routes, {
+      initialEntries: ["/login", "/login"],
+      initialIndex: 1,
+    });
+    render(
+      <Providers queryClient={createTestQueryClient()}>
+        <RouterProvider router={router} />
+      </Providers>,
+    );
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Correo"), "ada@example.com");
+    await user.type(screen.getByLabelText("Contraseña"), "Secreta-123");
+    await user.click(screen.getByRole("button", { name: "Iniciar sesión" }));
+    await screen.findByRole("heading", { name: "Métricas" });
+
+    await act(() => router.navigate(-1));
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/metrics"),
+    );
+    expect(screen.queryByLabelText("Contraseña")).toBeNull();
   });
 });

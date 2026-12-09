@@ -2,7 +2,6 @@
 // of a route does not spend the findBy*/waitFor time on loading the module.
 // Keep it in step with src/app/lazyPages.tsx. A test about the download itself
 // opts out with vi.mock("@/test/preloadPages", () => ({})).
-import "@/app/pages/HomePage";
 import "@/app/pages/ThemePreviewPage";
 import "@/features/auth/components/LoginPage";
 import "@/features/board/components/BoardPage";
